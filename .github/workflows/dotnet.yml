@@ -74,3 +74,4 @@ jobs:
         files: |
           gen.emu.sharp-linux-x64.tar.gz
           gen.emu.sharp-win-x64.zip
+          README.md
