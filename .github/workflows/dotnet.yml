@@ -1,17 +1,22 @@
-# This workflow will build a .NET project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
+# Builds the console apps for Linux and Windows.
+# Pushing a tag "release-*" also creates a GitHub release with the packages,
+# running it by hand (workflow_dispatch) only uploads them as workflow artifacts.
 
 name: .NET
 
 on:
   workflow_dispatch:
   push:
-    tags:        
+    tags:
       - release-*
+
+permissions:
+  contents: write # needed to create the release
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
     - name: Checkout
       uses: actions/checkout@v4
@@ -24,92 +29,48 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore
 
-
-
-##############################
+    # every console app is published as a single self-contained exe, see the publish profiles
     - name: Publish Linux x64
       run: dotnet publish /p:PublishProfile=linux-x64.pubxml
-    
-    - name: Archive Linux x64
-      run: |
-        tar -czf gen.emu.sharp-linux.x64.tar.gz -C "console.gen.emu.cfg/bin/Release/publish/" linux-x64/ || exit 1
-        tar -czf console.vdf.parser-linux.x64.tar.gz -C "console.vdf.parser/bin/Release/publish/" linux-x64/ || exit 1
-        tar -czf console.stats.schema-linux.x64.tar.gz -C "console.stats.schema/bin/Release/publish/" linux-x64/ || exit 1
 
-    - name: Upload Linux x64 (gen.emu.sharp)
-      uses: actions/upload-artifact@v4
-      with:
-        name: "gen.emu.sharp-linux.x64-${{ github.sha }}"
-        path: gen.emu.sharp-linux.x64.tar.gz
-        if-no-files-found: 'error'
-        compression-level: 0
-
-    - name: Upload Linux x64 (console.vdf.parser)
-      uses: actions/upload-artifact@v4
-      with:
-        name: "console.vdf.parser-linux.x64-${{ github.sha }}"
-        path: console.vdf.parser-linux.x64.tar.gz
-        if-no-files-found: 'error'
-        compression-level: 0
-
-    - name: Upload Linux x64 (console.stats.schema)
-      uses: actions/upload-artifact@v4
-      with:
-        name: "console.stats.schema-linux.x64-${{ github.sha }}"
-        path: console.stats.schema-linux.x64.tar.gz
-        if-no-files-found: 'error'
-        compression-level: 0
-
-
-
-##############################
     - name: Publish Windows x64
       run: dotnet publish /p:PublishProfile=win-x64.pubxml
 
-    - name: Archive Windows x64
+    # one package per OS with the exe files only (no .pdb)
+    - name: Package
       run: |
-        tar -czf gen.emu.sharp-win.x64.tar.gz -C "console.gen.emu.cfg/bin/Release/publish/" win-x64/ || exit 1
-        tar -czf console.vdf.parser-win.x64.tar.gz -C "console.vdf.parser/bin/Release/publish/" win-x64/ || exit 1
-        tar -czf console.stats.schema-win.x64.tar.gz -C "console.stats.schema/bin/Release/publish/" win-x64/ || exit 1
+        set -e
+        mkdir -p pkg/linux-x64 pkg/win-x64
+        for app in console.gen.emu.cfg console.stats.schema console.vdf.parser; do
+          cp "$app/bin/Release/publish/linux-x64/$app" pkg/linux-x64/
+          cp "$app/bin/Release/publish/win-x64/$app.exe" pkg/win-x64/
+        done
+        chmod +x pkg/linux-x64/*
+        tar -czf gen.emu.sharp-linux-x64.tar.gz -C pkg/linux-x64 .
+        (cd pkg/win-x64 && zip -9 ../../gen.emu.sharp-win-x64.zip *)
+        ls -l gen.emu.sharp-*
 
-    - name: Upload Windows x64 (gen.emu.sharp)
+    - name: Upload Linux x64
       uses: actions/upload-artifact@v4
       with:
-        name: "gen.emu.sharp-win.x64-${{ github.sha }}"
-        path: gen.emu.sharp-win.x64.tar.gz
-        if-no-files-found: 'error'
-        compression-level: 9
+        name: gen.emu.sharp-linux-x64-${{ github.sha }}
+        path: gen.emu.sharp-linux-x64.tar.gz
+        if-no-files-found: error
+        compression-level: 0
 
-    - name: Upload Windows x64 (console.vdf.parser)
+    - name: Upload Windows x64
       uses: actions/upload-artifact@v4
       with:
-        name: "console.vdf.parser-win.x64-${{ github.sha }}"
-        path: console.vdf.parser-win.x64.tar.gz
-        if-no-files-found: 'error'
-        compression-level: 9
+        name: gen.emu.sharp-win-x64-${{ github.sha }}
+        path: gen.emu.sharp-win-x64.zip
+        if-no-files-found: error
+        compression-level: 0
 
-    - name: Upload Windows x64 (console.stats.schema)
-      uses: actions/upload-artifact@v4
-      with:
-        name: "console.stats.schema-win.x64-${{ github.sha }}"
-        path: console.stats.schema-win.x64.tar.gz
-        if-no-files-found: 'error'
-        compression-level: 9
-
-
-
-##############################
     - name: Release
       uses: softprops/action-gh-release@v2
       if: startsWith(github.ref, 'refs/tags/')
       with:
+        generate_release_notes: true
         files: |
-          gen.emu.sharp-linux.x64.tar.gz
-          gen.emu.sharp-win.x64.tar.gz
-          
-          console.vdf.parser-linux.x64.tar.gz
-          console.vdf.parser-win.x64.tar.gz
-
-          console.stats.schema-linux.x64.tar.gz
-          console.stats.schema-win.x64.tar.gz
-
+          gen.emu.sharp-linux-x64.tar.gz
+          gen.emu.sharp-win-x64.zip
