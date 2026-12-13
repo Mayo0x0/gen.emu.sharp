@@ -35,6 +35,9 @@ Copy the generated `steam_settings` folder next to the game's `steam_api(64).dll
 
 ## GUI
 Start `console.gen.emu.cfg` without any arguments (e.g. by double clicking it) to get a window instead of the console:
+
+![GUI after a run](docs/gui.png)
+
 * enter the AppIDs, tick the options and press `Generate`, the log is shown in the window, `Cancel` stops a run
 * login with a stored account (leave the account empty for the last used one), a password (Steam Guard codes are asked in a dialog), a QR code shown in the window, or anonymously
 * `Log out` deletes the stored login of the account
